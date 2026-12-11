@@ -195,6 +195,14 @@ test("Binary asset signatures reject sign-in HTML with a media filename",functio
     Assets.validate('image/png','\137PNG\r\n\26\n')
     Assets.validate('font/woff','wOFFfixture')
 end)
+test("Obfuscated font bytes are kept and sign-in HTML is still rejected",function()
+    local scrambled='\128\225\177\134\170\29\227\202\210RK\211\204\22Cq'
+    local media=Assets.classify('font/Display-Book.otf','font/opentype',scrambled:sub(1,4))
+    eq(media,'font/otf')
+    Assets.validate(media,scrambled)
+    Assets.validate('font/ttf',scrambled)
+    fails(function() Assets.validate('font/otf','<!DOCTYPE html><html lang="en">') end,'unexpected format')
+end)
 test("Already-normalized font references survive a resumed packaging pass",function()
     local asset={path='fonts/style.css',url='https://book.read.libbyshelf.com/fonts/style.css',media_type='text/css'}
     local font={path='fonts/publisher.woff'}
