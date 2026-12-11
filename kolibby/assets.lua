@@ -22,10 +22,9 @@ function M.validate(media,prefix)
     if media=="image/jpeg" then valid=prefix:sub(1,3)=="\255\216\255"
     elseif media=="image/png" then valid=prefix:sub(1,8)=="\137PNG\r\n\26\n"
     elseif media=="image/gif" then valid=prefix:sub(1,6)=="GIF87a" or prefix:sub(1,6)=="GIF89a"
-    elseif media=="font/woff" then valid=prefix:sub(1,4)=="wOFF"
-    elseif media=="font/woff2" then valid=prefix:sub(1,4)=="wOF2"
-    elseif media=="font/ttf" then valid=prefix:sub(1,4)=="\0\1\0\0" or prefix:sub(1,4)=="true"
-    elseif media=="font/otf" then valid=prefix:sub(1,4)=="OTTO"
+    -- Publishers obfuscate embedded fonts (EPUB font obfuscation scrambles the first
+    -- bytes), so fonts have no reliable signature; only reject a sign-in or error page.
+    elseif media:sub(1,5)=="font/" then valid=not prefix:lower():find("<html[%s>]")
     elseif media=="image/svg+xml" then valid=prefix:lower():find("<svg[%s>]")~=nil
     elseif media=="text/css" then valid=not prefix:lower():find("<html[%s>]") end
     if not valid then error("A native publication resource has an unexpected format. Synchronize and try again.",0) end
