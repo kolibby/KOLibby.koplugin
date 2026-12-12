@@ -83,8 +83,9 @@ function M.run(client,loan,card,opts)
                 headers=U.copy(attrs.headers or {}),body=attrs.body or asset.entry.body,destination=raw_file,max_bytes=128*1024*1024}
             if response.status<200 or response.status>=300 then os.remove(raw_file);client:failure(response) end
             local prefix_file=assert(io.open(raw_file,"rb"));local prefix=prefix_file:read(4096);prefix_file:close()
-            asset.media_type,asset.path=Assets.classify(asset.path,(response.headers or {})['content-type'],prefix and prefix:sub(1,4))
-            Assets.validate(asset.media_type,prefix)
+            local content_type=(response.headers or {})['content-type']
+            asset.media_type,asset.path=Assets.classify(asset.path,content_type,prefix and prefix:sub(1,4))
+            Assets.validate(asset.media_type,prefix,content_type)
             if textual(asset) and Store.size(raw_file)>16*1024*1024 then error("A publication text resource exceeds the supported 16 MiB limit",0) end
             if asset.media_type=="application/xhtml+xml" then
                 local body,_,base=Decoder.xhtml(Store.read_file(raw_file),key,{title=loan.title})

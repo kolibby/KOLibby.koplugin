@@ -15,16 +15,21 @@ function M.classify(path,header,prefix)
     end
     return media,path
 end
-function M.validate(media,prefix)
+function M.validate(media,prefix,header)
     if type(prefix)~="string" or #prefix==0 then error("Libby returned an empty publication resource",0) end
     if media=="image/webp" or media=="image/bmp" then error("This publication uses an image format without a supported EPUB fallback",0) end
     local valid=true
     if media=="image/jpeg" then valid=prefix:sub(1,3)=="\255\216\255"
     elseif media=="image/png" then valid=prefix:sub(1,8)=="\137PNG\r\n\26\n"
     elseif media=="image/gif" then valid=prefix:sub(1,6)=="GIF87a" or prefix:sub(1,6)=="GIF89a"
-    -- Publishers obfuscate embedded fonts (EPUB font obfuscation scrambles the first
-    -- bytes), so fonts have no reliable signature; only reject a sign-in or error page.
-    elseif media:sub(1,5)=="font/" then valid=not prefix:lower():find("<html[%s>]")
+    -- Embedded fonts can have scrambled signatures. Check for HTML using
+    -- the original response type as well as the file's opening markup.
+    elseif media:sub(1,5)=="font/" then
+        local response_type=type(header)=="string" and header:lower():match("^%s*([^;%s]+)")
+        local text=prefix:lower():gsub("^\239\187\191","")
+        valid=response_type~="text/html"
+            and not text:find("<html[%s>]")
+            and not text:find("^%s*<!doctype%s+html[%s>]")
     elseif media=="image/svg+xml" then valid=prefix:lower():find("<svg[%s>]")~=nil
     elseif media=="text/css" then valid=not prefix:lower():find("<html[%s>]") end
     if not valid then error("A native publication resource has an unexpected format. Synchronize and try again.",0) end

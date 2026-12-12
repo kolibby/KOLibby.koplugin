@@ -140,6 +140,44 @@ test('EPUB resources whose names FAT rejects or folds together are cached under 
         if name:find('/assets/',1,true) then assert(base:match('^%x+$'),'unhashed cache name '..name) end
     end
 end)
+test('Font downloads reject HTML before caching and retry with font bytes',function()
+    local env=environment()
+    local Download=env.import('kolibby/download')
+    local host='https://fixture.libbyshelf.com/'
+    local chapter, font='chapter.xhtml','fonts/sample.otf'
+    local font_body='<title>Sign in</title><p>Sign in to continue.</p>'
+    local font_type='Text/HTML; charset=UTF-8'
+    local font_requests=0
+    local client={}
+    function client:publication()
+        return {expires=os.time()+3600},{{group='title-content',id='font',version=1,entries={
+            {url=host..chapter},{url=host..font}}}},
+            {title={main='Font fixture'},language='en',spine={{path=chapter}}}
+    end
+    function client.transport(req)
+        local body,headers=html('Font fixture'),{}
+        if req.url==host..font then
+            font_requests=font_requests+1
+            body=font_body
+            headers['content-type']=font_type
+        else
+            eq(req.url,host..chapter)
+        end
+        local f=assert(env.fs.io.open(req.destination,'wb'));f:write(body);f:close()
+        return {status=200,headers=headers}
+    end
+    local loan={key='synthetic:font',id='font',checkout_id='synthetic',title='Font fixture',downloadable=true,expires=os.time()+3600}
+    local opts={directory='/mnt/us/KOLibby',cache_dir='/mnt/us/koreader/cache/kolibby'}
+    local function download() return Download.run(client,loan,{},opts) end
+    fails(download,'unexpected format')
+    font_body, font_type='\239\187\191\n<!DOCTYPE html>'..font_body,'font/opentype'
+    fails(download,'unexpected format')
+    font_body='\128\225\177\134\170\29\227\202\210RK\211\204\22Cq'
+    local record=download()
+    eq(font_requests,3)
+    eq(record.resources,2)
+    eq(env.entries['OEBPS/'..font],font_body)
+end)
 test('Relative KOReader data paths resolve against the working directory',function()
     local env=environment('/mnt/onboard/.adds/koreader')
     local Store=env.import('kolibby/store')
